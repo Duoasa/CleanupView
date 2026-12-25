@@ -1,0 +1,16 @@
+.DS_Store
+.build/
+.swiftpm/
+Engine/target/
+DerivedData/
+*.xcuserstate
+*.xcresult
+xcuserdata/
+*.xcarchive
+.env
+.env.*
+.local/
+dist/
+# Local product research and sample reports may contain real paths.
+CleanupView-*.md
+CleanupView-*.csv
