@@ -1,8 +1,6 @@
 import CleanupKit
 import SwiftUI
 
-/// Rows from the previous run have a distinct, display-only identity.
-/// Once a live listing arrives, only live bytes contribute to the map.
 struct StartupDirectory: View {
     let session: StartupSession
     @State private var hovered: Row.ID?
@@ -30,13 +28,12 @@ struct StartupDirectory: View {
             bytes = entry.bytes
             lowerBound = entry.partial || !entry.finished
             canEnter = canNavigate && !historical && entry.id > 0 && entry.folder && !entry.blocked
-            symbol = entry.blocked ? "lock" : (entry.folder ? "folder.fill" : "doc")
+            symbol = entry.blocked ? "lock.fill" : (entry.folder ? "folder.fill" : "doc.fill")
             finished = entry.finished
             blocked = entry.blocked
             self.previous = previous
         }
 
-        // Don't format the entire 100-row preview on each progress tick.
         var caption: String {
             if blocked { return "无法读取" }
             let current = Self.size(bytes, partial: lowerBound)
@@ -77,22 +74,33 @@ struct StartupDirectory: View {
         let entries = rows
         if entries.isEmpty {
             Text(emptyMessage)
-                .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .font(.system(size: 13))
+                .foregroundStyle(TE.inkSecondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            HStack(spacing: 0) {
+            HStack(spacing: 12) {
                 ScrollView {
-                    LazyVStack(spacing: 0) {
+                    LazyVStack(spacing: 4) {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                             DirectoryRow(entry: entry, index: index, highlight: hovered == entry.id,
                                          session: session, hovered: $hovered)
                                 .equatable()
                         }
-                    }.padding(.horizontal, 8).padding(.vertical, 5)
+                    }
+                    .padding(7)
                 }
-                .frame(minWidth: 175, idealWidth: 206, maxWidth: 234)
-                Divider()
-                map(entries).padding(12)
+                .scrollIndicators(.hidden)
+                .frame(minWidth: 204, idealWidth: 228, maxWidth: 252)
+                .background(TE.panelWell, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.14), lineWidth: 0.9))
+
+                map(entries)
+                    .padding(7)
+                    .background(TE.panelWell, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.14), lineWidth: 0.9))
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
             .disabled(session.sealed)
         }
     }
@@ -113,21 +121,42 @@ struct StartupDirectory: View {
             let caption = entry.caption
             StartupDirectory.action(for: entry, caption: caption, session: session) {
                 HStack(spacing: 9) {
-                    Image(systemName: entry.symbol).frame(width: 16)
-                        .foregroundStyle(index < 30 ? mapColor(index) : .secondary)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(entry.name).lineLimit(1).truncationMode(.middle)
-                        Text(caption).font(.caption).monospacedDigit()
-                            .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .fill(index < 30 ? mapColor(index) : TE.inkMuted)
+                        .frame(width: 9, height: 9)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.name)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(highlight ? .white : TE.ink)
+                            .lineLimit(1).truncationMode(.middle)
+                        Text(caption)
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(highlight ? Color.white.opacity(0.76) : TE.inkSecondary)
+                            .lineLimit(1).minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 0)
                     if entry.canEnter {
-                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(highlight ? TE.orange : TE.inkMuted)
+                    } else if entry.blocked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(TE.inkMuted)
                     }
                 }
-                .padding(.horizontal, 10).frame(height: 48)
-                .background(highlight ? Color.accentColor.opacity(0.11) : .clear,
-                            in: RoundedRectangle(cornerRadius: 7))
+                .padding(.horizontal, 10)
+                .frame(height: 44)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(
+                            highlight
+                                ? LinearGradient(colors: [TE.keycapDarkTop, TE.keycapDarkBottom], startPoint: .top, endPoint: .bottom)
+                                : LinearGradient(colors: [TE.keycapTop, TE.keycapBottom], startPoint: .top, endPoint: .bottom)
+                        )
+                )
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.black.opacity(highlight ? 0.5 : 0.12), lineWidth: 0.8))
                 .contentShape(Rectangle())
             }
             .help(entry.name + " · " + caption)
@@ -156,31 +185,35 @@ struct StartupDirectory: View {
     private func map(_ entries: [Row]) -> some View {
         let displayed = entries.prefix(30)
         let rest = entries.dropFirst(30).reduce(Int64(0)) { $0 + $1.bytes }
+        let total = max(Int64(1), displayed.reduce(Int64(0)) { $0 + $1.bytes } + rest)
         return GeometryReader { proxy in
             let tiles = SpaceMap.tiles(bytes: displayed.map(\.bytes) + [rest], size: proxy.size)
             if tiles.isEmpty {
                 Text(session.here.finished || session.showingPrevious ? "已读项目占用 0 B" : "正在统计占用…")
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(TE.inkSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ZStack(alignment: .topLeading) {
                     ForEach(tiles) { tile in
-                        if tile.rect.width > 4 && tile.rect.height > 4 {
-                            let rect = tile.rect.insetBy(dx: 1.5, dy: 1.5)
+                        if tile.rect.width > 5 && tile.rect.height > 5 {
+                            let rect = tile.rect.insetBy(dx: 2.5, dy: 2.5)
                             if tile.id < displayed.count {
                                 let row = displayed[tile.id]
                                 let caption = row.caption
                                 Self.action(for: row, caption: caption, session: session) {
                                     SpaceCell(title: row.name, bytes: row.bytes, rect: rect,
                                               color: mapColor(tile.id), partial: row.lowerBound,
-                                              highlight: hovered == row.id)
+                                              highlight: hovered == row.id,
+                                              share: Double(row.bytes) / Double(total))
                                 }
                                 .help(row.name + " · " + caption)
                                 .onHover { hover($0, on: row.id) }
                                 .position(x: rect.midX, y: rect.midY)
                             } else {
-                                SpaceCell(title: "其他", bytes: rest, rect: rect, color: .secondary,
-                                          partial: true, highlight: false)
+                                SpaceCell(title: "其他", bytes: rest, rect: rect, color: Color(white: 0.45),
+                                          partial: true, highlight: false,
+                                          share: Double(rest) / Double(total))
                                     .position(x: rect.midX, y: rect.midY)
                             }
                         }

@@ -12,14 +12,17 @@ struct AllocationMap: View {
 
     var body: some View {
         let entries = displayed
-        HStack(spacing: 0) {
+        HStack(spacing: 12) {
             if model.wholeMac {
                 directoryList
-                    .frame(minWidth: 175, idealWidth: 206, maxWidth: 234)
-                Divider()
+                    .frame(minWidth: 204, idealWidth: 228, maxWidth: 252)
+                    .background(TE.panelWell, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.14), lineWidth: 0.9))
             }
             map(entries)
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
         .onChange(of: model.rows.items.first?.id) { focused = nil }
         .alert("加入保留列表？", isPresented: Binding(get: { pin != nil }, set: { if !$0 { pin = nil } }),
                presenting: pin) { url in
@@ -34,43 +37,76 @@ struct AllocationMap: View {
         let items = model.rows.items
         return ScrollViewReader { reader in
             ScrollView {
-                LazyVStack(spacing: 0) {
+                LazyVStack(spacing: 4) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        let isFocused = focused == item.id
                         HStack(spacing: 9) {
                             if item.selectable {
-                                Toggle("选择" + item.name, isOn: Binding(get: { item.picked },
-                                    set: { model.select([item.id], $0) }))
-                                .toggleStyle(.checkbox).labelsHidden()
+                                Button {
+                                    model.select([item.id], !item.picked)
+                                } label: {
+                                    HardwareCheckbox(mark: item.picked ? .checked : .unchecked)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("选择" + item.name)
+                            } else if item.canBrowse {
+                                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                    .fill(index < 30 && item.allocated > 0 ? mapColor(index) : TE.inkMuted)
+                                    .frame(width: 9, height: 9)
                             } else {
-                                Image(systemName: item.canBrowse ? "folder.fill" : "lock")
-                                    .frame(width: 16)
-                                    .foregroundStyle(index < 30 && item.allocated > 0 ? mapColor(index) : .secondary)
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 10))
+                                    .frame(width: 14)
+                                    .foregroundStyle(TE.inkMuted)
                             }
+
                             Button { open(item) } label: {
                                 HStack(spacing: 5) {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(item.name.analysisName).lineLimit(1).truncationMode(.middle)
-                                        Text(item.sizeLabel).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.name.analysisName)
+                                            .font(.system(size: 12.5, weight: .semibold))
+                                            .foregroundStyle(isFocused ? .white : TE.ink)
+                                            .lineLimit(1).truncationMode(.middle)
+                                        Text(item.sizeLabel)
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .monospacedDigit()
+                                            .foregroundStyle(isFocused ? Color.white.opacity(0.78) : TE.inkSecondary)
                                     }
                                     Spacer(minLength: 0)
                                     if item.canBrowse {
-                                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 9.5, weight: .bold))
+                                            .foregroundStyle(isFocused ? TE.orange : TE.inkMuted)
                                     }
-                                }.contentShape(Rectangle())
-                            }.buttonStyle(.plain)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .padding(.horizontal, 10).frame(height: 48)
-                        .background(focused == item.id ? Color.accentColor.opacity(0.11) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 7))
+                        .padding(.horizontal, 10)
+                        .frame(height: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(
+                                    isFocused
+                                        ? LinearGradient(colors: [TE.keycapDarkTop, TE.keycapDarkBottom], startPoint: .top, endPoint: .bottom)
+                                        : LinearGradient(colors: [TE.keycapTop, TE.keycapBottom], startPoint: .top, endPoint: .bottom)
+                                )
+                        )
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.black.opacity(isFocused ? 0.5 : 0.12), lineWidth: 0.8))
                         .help(item.url.path)
                         .onHover { hover($0, on: item) }
                         .contextMenu { actions(for: item) }
                     }
                     if model.rows.hasNext {
-                        Button("在列表中查看全部") { model.showMap = false }.buttonStyle(.link).padding(10)
+                        Button("在列表中查看全部") { model.showMap = false }
+                            .buttonStyle(TactileKeyButtonStyle(tone: .white, compact: true))
+                            .padding(.vertical, 8)
                     }
-                }.padding(.horizontal, 8).padding(.vertical, 5)
+                }
+                .padding(7)
             }
+            .scrollIndicators(.hidden)
             .onChange(of: items.first?.id) {
                 if let target = model.returnTarget { reader.scrollTo(target, anchor: .center) }
                 else if let first = items.first { reader.scrollTo(first.id, anchor: .top) }
@@ -84,45 +120,61 @@ struct AllocationMap: View {
             if !model.wholeMac {
                 HStack {
                     if let selected = entries.first(where: { $0.id == focused }) {
-                        Label(selected.name,systemImage: selected.isFolder ? "folder" : "doc")
+                        Label(selected.name, systemImage: selected.isFolder ? "folder.fill" : "doc.fill")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(TE.ink)
                             .lineLimit(1).truncationMode(.middle)
                         Spacer()
-                        Text(selected.sizeLabel).monospacedDigit()
+                        Text(selected.sizeLabel)
+                            .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(TE.orange)
+                            .monospacedDigit()
                     } else {
-                        Text("按实际占用显示前 30 项。点按文件夹可进入下一级。")
-                            .font(.callout).foregroundStyle(.secondary)
+                        Text("按实际占用显示前 30 项，点按色块进入下一级。")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(TE.inkSecondary)
                         Spacer()
                     }
-                }.frame(height: 23)
+                }
+                .frame(height: 20)
             }
             if entries.isEmpty {
-                ContentUnavailableView("没有可统计的占用", systemImage: "square.grid.2x2")
+                VStack(spacing: 8) {
+                    Image(systemName: "square.grid.2x2").font(.system(size: 26, weight: .light)).foregroundStyle(TE.inkMuted)
+                    Text("没有可统计的占用").font(.system(size: 13)).foregroundStyle(TE.inkSecondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 GeometryReader { proxy in
+                    let total = max(Int64(1), entries.reduce(0) { $0 + $1.allocated } + rest)
                     let layout = SpaceMap.tiles(bytes: entries.map(\.allocated) + [rest], size: proxy.size)
                     ZStack(alignment: .topLeading) {
                         ForEach(layout) { tile in
-                            let rect = tile.rect.insetBy(dx: 1.5,dy: 1.5)
-                            if tile.rect.width > 4 && tile.rect.height > 4 {
+                            let rect = tile.rect.insetBy(dx: 2.5, dy: 2.5)
+                            if tile.rect.width > 5 && tile.rect.height > 5 {
                                 if tile.id < entries.count {
-                                    node(entries[tile.id], rect, mapColor(tile.id))
+                                    let entry = entries[tile.id]
+                                    node(entry, rect, mapColor(tile.id), share: Double(entry.allocated) / Double(total))
                                         .position(x: rect.midX, y: rect.midY)
                                 } else {
                                     Button { model.showMap = false } label: {
-                                        SpaceCell(title: "其他", bytes: rest, rect: rect, color: .secondary,
-                                                  partial: model.trail.last?.partial == true, highlight: false)
+                                        SpaceCell(title: "其他", bytes: rest, rect: rect, color: Color(white: 0.45),
+                                                  partial: model.trail.last?.partial == true, highlight: false,
+                                                  share: Double(rest) / Double(total))
                                     }
                                     .buttonStyle(.plain)
                                     .help("其他项目 · " + diskSize(rest) + "，在列表中查看")
-                                    .position(x: rect.midX,y: rect.midY)
+                                    .position(x: rect.midX, y: rect.midY)
                                 }
                             }
                         }
                     }
                 }
+                .padding(7)
+                .background(TE.panelWell, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.black.opacity(0.14), lineWidth: 0.9))
             }
-        }.padding(model.wholeMac ? 12 : 0).padding(.horizontal, model.wholeMac ? 0 : 18)
-            .padding(.bottom, model.wholeMac ? 0 : 13)
+        }
     }
 
     private func open(_ item: IndexedItem) {
@@ -134,13 +186,15 @@ struct AllocationMap: View {
         if entering { focused = item.id } else if focused == item.id { focused = nil }
     }
 
-    private func node(_ item: IndexedItem, _ rect: CGRect, _ color: Color) -> some View {
+    private func node(_ item: IndexedItem, _ rect: CGRect, _ color: Color, share: Double) -> some View {
         Button { open(item) } label: {
             SpaceCell(title: item.name.analysisName, bytes: item.allocated, rect: rect, color: color,
-                      partial: item.partial, highlight: focused == item.id)
+                      partial: item.partial, highlight: focused == item.id, share: share)
                 .overlay(alignment: .bottomTrailing) {
                     if item.picked, rect.width > 50, rect.height > 50 {
-                        Image(systemName: "checkmark.circle.fill").padding(8)
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.white)
+                            .padding(8)
                     }
                 }
         }
@@ -154,7 +208,7 @@ struct AllocationMap: View {
     @ViewBuilder private func actions(for item: IndexedItem) -> some View {
         if item.canBrowse { Button("打开文件夹") { open(item) } }
         if item.selectable {
-            Button(item.picked ? "取消选择" : "选择文件") { model.select([item.id],!item.picked) }
+            Button(item.picked ? "取消选择" : "选择文件") { model.select([item.id], !item.picked) }
         }
         Button("显示简介") { inspect(item) }
         Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }

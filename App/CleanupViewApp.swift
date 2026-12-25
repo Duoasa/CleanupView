@@ -9,12 +9,20 @@ enum Module: String, CaseIterable, Identifiable {
     case tune = "系统优化与提速"
     case files = "文件分析"
     var id: Self { self }
+    var code: String {
+        switch self {
+        case .smart: "01"
+        case .software: "02"
+        case .tune: "03"
+        case .files: "04"
+        }
+    }
     var symbol: String {
         switch self {
-        case .smart: "sparkles"
+        case .smart: "record.circle"
         case .software: "square.grid.2x2"
-        case .tune: "gauge.with.dots.needle.67percent"
-        case .files: "folder"
+        case .tune: "slider.vertical.3"
+        case .files: "internaldrive"
         }
     }
 }
@@ -220,23 +228,40 @@ struct WorkspaceView: View {
 
     var body: some View {
         @Bindable var workspace = workspace
-        let home = workspace.module == .smart && workspace.smart.smartPage != nil
-        VStack(spacing: 0) {
-            ModuleBar()
-            if workspace.protectionError {
-                Button("保留列表无法读取，已暂停操作。检查保留列表…") { workspace.panel = .exclusions }
-                    .buttonStyle(.link).padding(10)
-            }
-            switch workspace.module {
-            case .smart: ReviewPage(model: workspace.smart).id(Module.smart)
-            case .files: ReviewPage(model: workspace.files).id(Module.files).disabled(workspace.clearingIndex)
-            case .software: SoftwarePage(model: workspace.software)
-            case .tune: MaintenancePage(model: workspace.maintenance)
+        ZStack {
+            AnodizedChassisBackground()
+
+            VStack(spacing: 0) {
+                ModuleBar()
+                HardwareSeam()
+                if workspace.protectionError {
+                    Button {
+                        workspace.panel = .exclusions
+                    } label: {
+                        Label("保留列表无法读取，已暂停操作。点击检查保留列表…", systemImage: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(TE.orange, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, 8)
+                }
+                Group {
+                    switch workspace.module {
+                    case .smart: ReviewPage(model: workspace.smart).id(Module.smart)
+                    case .files: ReviewPage(model: workspace.files).id(Module.files).disabled(workspace.clearingIndex)
+                    case .software: SoftwarePage(model: workspace.software).id(Module.software)
+                    case .tune: MaintenancePage(model: workspace.maintenance).id(Module.tune)
+                    }
+                }
+                .transition(.opacity)
+                .animation(.easeOut(duration: 0.16), value: workspace.module)
             }
         }
-        .background(home ? SmartHome.backdrop : Color(nsColor: .windowBackgroundColor))
         .ignoresSafeArea(.container, edges: .top)
-        .preferredColorScheme(home ? .dark : nil)
+        .preferredColorScheme(.light)
         .sheet(item: $workspace.panel) { panel in
             switch panel {
             case .exclusions: ExclusionsView()
@@ -267,84 +292,132 @@ struct WorkspaceView: View {
     }
 }
 
+/// Top Machined Anodized Aluminum Control Strip — Braun speaker grille, silkscreen model badge,
+/// and 4 physical Teenage Engineering keycaps with live recessed orange LEDs.
+/// Uses a single non-overlapping HStack so compact widths never collide.
 private struct ModuleBar: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var selection
     @State private var hovered: Module?
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Module.allCases) { module in
-                let selected = workspace.module == module
-                Button {
-                    workspace.selectModule(module)
-                } label: {
-                    HStack(spacing: 7) {
-                        if workspace.scanning == module {
-                            ProgressView().controlSize(.small).frame(width: 16)
-                        } else {
-                            Image(systemName: module.symbol).frame(width: 16)
-                        }
-                        Text(module.rawValue)
-                    }
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary.opacity(selected || hovered == module ? 1 : 0.62))
-                    .padding(.horizontal, 15).frame(height: 34)
-                    .background {
-                        if selected {
-                            Capsule().fill(.primary.opacity(0.13))
-                                .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
-                                .matchedGeometryEffect(id: "selection", in: selection)
-                        }
-                    }
-                    .contentShape(Capsule())
+        HStack(spacing: 12) {
+            // Left: Braun-inspired perforated grille + silkscreen model code (leaves room for traffic lights)
+            HStack(spacing: 10) {
+                Spacer().frame(width: 72)
+                SpeakerGrilleDots(columns: 5, rows: 3, dotSize: 2.2, spacing: 3.4)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("CV–01")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(TE.ink)
+                    Text("field disk")
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(TE.inkMuted)
                 }
-                #if CLEANUPVIEW_SAMPLE
-                .disabled(module != .smart)
-                #endif
-                .onHover { inside in
-                    if inside { hovered = module } else if hovered == module { hovered = nil }
-                }
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .help(module.rawValue)
+                .fixedSize()
             }
-        }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: workspace.module)
-        .padding(4)
-        .background(.primary.opacity(0.045), in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .trailing) {
-            HStack(spacing: 4) {
+
+            Spacer(minLength: 6)
+
+            // Center: 4 Tactile Hardware Keycaps in a CNC Recessed Channel
+            HStack(spacing: 4.5) {
+                ForEach(Module.allCases) { module in
+                    let selected = workspace.module == module
+                    let isScanning = workspace.scanning == module
+                    Button {
+                        workspace.selectModule(module)
+                    } label: {
+                        HStack(spacing: 6) {
+                            HardwareLED(
+                                isOn: selected || isScanning,
+                                color: isScanning ? TE.ledGreen : TE.orange,
+                                size: 5.8
+                            )
+                            Text(module.code)
+                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(selected ? Color.white.opacity(0.55) : TE.inkMuted)
+                            Text(module.rawValue)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(selected ? .white : TE.ink.opacity(hovered == module ? 1 : 0.80))
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 11)
+                        .frame(height: 34)
+                        .background {
+                            ZStack {
+                                // Physical keycap depth skirt
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(selected ? Color.black.opacity(0.65) : Color(red: 0.68, green: 0.675, blue: 0.662))
+                                    .offset(y: selected ? 0.5 : 2.2)
+
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: selected
+                                                ? [TE.keycapDarkTop, TE.keycapDarkBottom]
+                                                : [hovered == module ? Color(white: 0.985) : TE.keycapTop, TE.keycapBottom],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .strokeBorder(Color.black.opacity(selected ? 0.55 : 0.18), lineWidth: 0.85)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .strokeBorder(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(selected ? 0.16 : 0.90), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.8
+                                            )
+                                            .padding(0.8)
+                                    )
+                            }
+                        }
+                        .offset(y: selected ? 1.5 : 0)
+                        .shadow(color: Color.black.opacity(selected ? 0.10 : 0.14), radius: selected ? 1 : 2.5, y: selected ? 0.5 : 1.5)
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    #if CLEANUPVIEW_SAMPLE
+                    .disabled(module != .smart)
+                    #endif
+                    .onHover { inside in
+                        if inside { hovered = module } else if hovered == module { hovered = nil }
+                    }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .help(module.rawValue)
+                }
+            }
+            .fixedSize()
+            .padding(4)
+            .background(TE.panelWell, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.black.opacity(0.14), lineWidth: 0.9))
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: workspace.module)
+
+            Spacer(minLength: 6)
+
+            // Right: Machined Utility Keys (Exclusions + History)
+            HStack(spacing: 7) {
                 Button("保留列表", systemImage: "shield") { workspace.panel = .exclusions }
                     .help("保留列表 ⌘,")
                 Button("操作记录", systemImage: "clock.arrow.circlepath") { workspace.panel = .history }
                     .help("查看移到废纸篓的项目和恢复记录 ⌘Y")
             }
-            .labelStyle(.iconOnly).font(.system(size: 16))
-            .buttonStyle(UtilityButtonStyle()).padding(.trailing, 22)
+            .labelStyle(.iconOnly)
+            .buttonStyle(HardwareIconKeyStyle(size: 32))
+            .padding(.trailing, 18)
         }
         .buttonStyle(.plain)
-        .frame(height: 76)
+        .frame(height: 68)
         .background {
             if #available(macOS 15, *) {
                 Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture())
             }
         }
-    }
-}
-
-private struct UtilityButtonStyle: ButtonStyle {
-    @State private var hovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.primary.opacity(hovered ? 1 : 0.7))
-            .frame(width: 34, height: 34)
-            .background(.primary.opacity(configuration.isPressed ? 0.16 : hovered ? 0.09 : 0), in: Circle())
-            .contentShape(Circle())
-            .onHover { hovered = $0 }
     }
 }
 
@@ -355,47 +428,100 @@ private struct ExclusionsView: View {
     @State private var resetting = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("保留列表").font(.title2.bold())
-            Text("列出的文件和文件夹不会被移除。修改后需要重新扫描。")
-                .foregroundStyle(.secondary)
-            List(workspace.protectedPaths, id: \.self, selection: $selection) { path in
-                Label(path, systemImage: "shield").lineLimit(1).truncationMode(.middle).help(path)
-            }
-            .overlay {
-                if workspace.protectedPaths.isEmpty { Text("尚未添加项目").foregroundStyle(.secondary) }
-            }
-            .border(.separator)
-            HStack {
-                ControlGroup {
-                    Button("添加", systemImage: "plus") {
-                        let panel = NSOpenPanel()
-                        panel.canChooseFiles = true
-                        panel.canChooseDirectories = true
-                        panel.allowsMultipleSelection = true
-                        panel.showsHiddenFiles = true
-                        panel.prompt = "添加"
-                        if panel.runModal() == .OK {
-                            workspace.updateExclusions(workspace.protectedPaths + panel.urls.map(\.path))
-                        }
-                    }.disabled(workspace.protectionError)
-                    #if CLEANUPVIEW_SAMPLE
-                    .disabled(true)
-                    #endif
-                    Button("移除", systemImage: "minus") {
-                        if workspace.protectionError { resetting = true }
-                        else { removeSelection() }
-                    }.disabled(selection.isEmpty)
-                }.labelsHidden().disabled(workspace.busy)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                HardwareLED(isOn: !workspace.protectedPaths.isEmpty, color: TE.orange, size: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("保留列表").font(.system(size: 16, weight: .bold)).foregroundStyle(TE.ink)
+                    Text("列出的文件和文件夹不会被移除，修改后需要重新扫描。")
+                        .font(.system(size: 11.5)).foregroundStyle(TE.inkSecondary)
+                }
                 Spacer()
-                Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                MachinedScrew(diameter: 10)
+            }
+
+            FlushOLEDWindow(padding: 10, radius: 10) {
+                if workspace.protectedPaths.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "shield").font(.system(size: 24, weight: .light)).foregroundStyle(TE.oledMuted)
+                        Text("NO PROTECTED PATHS")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(TE.oledDim)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            ForEach(workspace.protectedPaths, id: \.self) { path in
+                                let picked = selection.contains(path)
+                                Button {
+                                    if picked { selection.remove(path) } else { selection.insert(path) }
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        HardwareLED(isOn: picked, color: TE.orange, size: 5.5)
+                                        Text(path.shortPath)
+                                            .font(.system(size: 12, design: .monospaced))
+                                            .foregroundStyle(picked ? .white : TE.oledInk.opacity(0.82))
+                                            .lineLimit(1).truncationMode(.middle)
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 34)
+                                    .background(Color.white.opacity(picked ? 0.14 : 0.04), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(path)
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            HStack(spacing: 8) {
+                Button {
+                    let panel = NSOpenPanel()
+                    panel.canChooseFiles = true
+                    panel.canChooseDirectories = true
+                    panel.allowsMultipleSelection = true
+                    panel.showsHiddenFiles = true
+                    panel.prompt = "添加"
+                    if panel.runModal() == .OK {
+                        workspace.updateExclusions(workspace.protectedPaths + panel.urls.map(\.path))
+                    }
+                } label: {
+                    Label("添加路径…", systemImage: "plus")
+                }
+                .buttonStyle(TactileKeyButtonStyle(tone: .white, compact: true))
+                .disabled(workspace.busy || workspace.protectionError)
+                #if CLEANUPVIEW_SAMPLE
+                .disabled(true)
+                #endif
+
+                Button {
+                    if workspace.protectionError { resetting = true }
+                    else { removeSelection() }
+                } label: {
+                    Label("移除所选", systemImage: "minus")
+                }
+                .buttonStyle(TactileKeyButtonStyle(tone: .white, compact: true))
+                .disabled(workspace.busy || selection.isEmpty)
+
+                Spacer()
+                Button("完成") { dismiss() }
+                    .buttonStyle(TactileKeyButtonStyle(tone: .orange, compact: true, minWidth: 76))
+                    .keyboardShortcut(.defaultAction)
             }
         }
         .alert("重置损坏的保留列表？", isPresented: $resetting) {
             Button("取消", role: .cancel) {}
             Button("重置", role: .destructive) { removeSelection() }
         } message: { Text("原有记录无法读取，重置后需要重新添加保留位置。") }
-        .padding(22).frame(width: 550, height: 380)
+        .padding(20)
+        .frame(width: 560, height: 390)
+        .background(AnodizedChassisBackground())
+        .preferredColorScheme(.light)
     }
 
     private func removeSelection() {

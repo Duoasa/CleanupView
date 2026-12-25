@@ -40,49 +40,72 @@ struct RecoveryPage: View {
                         reload()
                     }
                     .labelStyle(.iconOnly)
+                    .buttonStyle(HardwareIconKeyStyle(size: 28))
                     .disabled(operation != nil)
                 }
-                Text(batch?.title ?? "操作记录").font(.headline)
-                if let batch {
-                    Text(batch.date.formatted(date: .abbreviated, time: .shortened))
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(batch?.title ?? "操作记录").font(.system(size: 16, weight: .bold)).foregroundStyle(TE.ink)
+                    if let batch {
+                        Text(batch.date.formatted(date: .abbreviated, time: .shortened))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(TE.inkSecondary)
+                    }
                 }
                 Spacer()
                 if let batch, batch.moved > 0, operation == nil {
                     Button("恢复本批次") { request = RestoreRequest(batch: batch) }
+                        .buttonStyle(TactileKeyButtonStyle(tone: .orange, compact: true))
                         .disabled(isLoading || workspace.busy || workspace.protectionError || error != nil)
                 }
+                MachinedScrew(diameter: 10)
             }
-            .padding(16)
-            Divider()
+            .padding(.horizontal, 20)
+            .padding(.vertical, 15)
+
+            HardwareSeam()
             content
-            Divider()
+            HardwareSeam()
+
             HStack(spacing: 10) {
                 if operation != nil {
                     ProgressView().controlSize(.small)
-                    Text("正在恢复…")
+                    Text("正在恢复…").font(.system(size: 12, weight: .semibold))
                     Spacer()
                     Button("停止") { operation?.cancel() }
+                        .buttonStyle(TactileKeyButtonStyle(tone: .charcoal, compact: true))
                 } else {
                     if error == nil, !isLoading, canAdvance || page > 0 {
                         Button("上一页", systemImage: "chevron.left") { turn(-1) }
-                            .labelStyle(.iconOnly).disabled(page == 0)
-                        Text("第 \(page + 1) 页").monospacedDigit()
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(HardwareIconKeyStyle(size: 26))
+                            .disabled(page == 0)
+                        Text("第 \(page + 1) 页")
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(TE.inkSecondary)
+                            .monospacedDigit()
                         Button("下一页", systemImage: "chevron.right") { turn(1) }
-                            .labelStyle(.iconOnly).disabled(!canAdvance)
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(HardwareIconKeyStyle(size: 26))
+                            .disabled(!canAdvance)
                     }
                     if let message {
-                        Text(message).lineLimit(2).foregroundStyle(.secondary)
+                        Text(message).font(.system(size: 12)).lineLimit(2).foregroundStyle(TE.inkSecondary)
                     } else if batch != nil {
-                        Text("清空废纸篓后无法恢复。").foregroundStyle(.secondary)
+                        Text("清空废纸篓后无法恢复。").font(.system(size: 11.5)).foregroundStyle(TE.inkMuted)
                     }
                     Spacer()
-                    Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+                    Button("完成") { dismiss() }
+                        .buttonStyle(TactileKeyButtonStyle(tone: .orange, compact: true))
+                        .keyboardShortcut(.defaultAction)
                 }
             }
-            .padding(16)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 13)
+            .background(TE.chassisBottom)
         }
-        .frame(width: 610, height: 440)
+        .frame(width: 630, height: 460)
+        .background(AnodizedChassisBackground())
+        .preferredColorScheme(.light)
         .interactiveDismissDisabled(operation != nil)
         .task(id: revision) { await load() }
         .alert(item: $request) { request in
@@ -94,75 +117,82 @@ struct RecoveryPage: View {
 
     @ViewBuilder private var content: some View {
         if let error {
-            ContentUnavailableView {
-                Label("无法读取操作记录", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(error)
-            } actions: {
-                Button("重试") { reload() }
+            VStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 24)).foregroundStyle(TE.orange)
+                Text("无法读取操作记录").font(.system(size: 15, weight: .bold))
+                Text(error).font(.system(size: 12)).foregroundStyle(TE.inkSecondary)
+                Button("重试") { reload() }.buttonStyle(TactileKeyButtonStyle(tone: .white, compact: true))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if isLoading {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let batch {
-            List(entries) { item in
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(item.original.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                        Text(item.original.deletingLastPathComponent().path)
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        if !item.note.isEmpty {
-                            Text(item.note).font(.caption).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(entries) { item in
+                        HardwareCard(padding: 11, radius: 9) {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2.5) {
+                                    Text(item.original.lastPathComponent)
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(TE.ink)
+                                        .lineLimit(1).truncationMode(.middle)
+                                    Text(item.original.deletingLastPathComponent().path.shortPath)
+                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .foregroundStyle(TE.inkMuted)
+                                        .lineLimit(1).truncationMode(.middle)
+                                    if !item.note.isEmpty {
+                                        Text(item.note).font(.system(size: 11)).foregroundStyle(TE.inkSecondary)
+                                    }
+                                }
+                                .help(item.original.path)
+                                Spacer()
+                                switch item.status {
+                                case .moved:
+                                    Button("恢复") { request = RestoreRequest(batch: batch, item: item) }
+                                        .buttonStyle(TactileKeyButtonStyle(tone: .white, compact: true))
+                                        .disabled(workspace.busy || workspace.protectionError)
+                                case .skipped:
+                                    SilkscreenBadge(text: "已跳过", tint: TE.inkSecondary)
+                                case .restored:
+                                    SilkscreenBadge(text: "已恢复", tint: TE.sage, filled: true)
+                                case .uncertain:
+                                    SilkscreenBadge(text: "待核对", tint: TE.orange, filled: true)
+                                }
+                            }
+                        }
+                        .contextMenu {
+                            Button("拷贝原路径") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(item.original.path, forType: .string)
+                            }
                         }
                     }
-                    .help(item.original.path)
-                    Spacer()
-                    switch item.status {
-                    case .moved:
-                        Button("恢复") { request = RestoreRequest(batch: batch, item: item) }
-                            .disabled(workspace.busy || workspace.protectionError)
-                    case .skipped:
-                        Text("已跳过").foregroundStyle(.secondary)
-                    case .restored:
-                        Text("已恢复").foregroundStyle(.secondary)
-                    case .uncertain:
-                        Text("待核对").foregroundStyle(.orange)
-                    }
                 }
-                .padding(.vertical, 4)
-                .contextMenu {
-                    Button("拷贝原路径") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(item.original.path, forType: .string)
-                    }
-                }
+                .padding(16)
             }
-            .listStyle(.inset)
             .id(page)
         } else if history.isEmpty {
-            ContentUnavailableView("暂无操作记录", systemImage: "clock.arrow.circlepath",
-                                   description: Text("通过 CleanupView 移到废纸篓的项目会记录在这里。"))
-        } else {
-            List(history.prefix(size)) { item in
-                Button {
-                    batch = item
-                    detailPage = 0
-                    reload()
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title)
-                            Text(summary(item)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(item.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                    }
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+            VStack(spacing: 10) {
+                Image(systemName: "clock.arrow.circlepath").font(.system(size: 28, weight: .light)).foregroundStyle(TE.inkMuted)
+                Text("暂无操作记录").font(.system(size: 15, weight: .bold)).foregroundStyle(TE.ink)
+                Text("通过 CleanupView 移到废纸篓的项目会安全记录在这里，支持原路恢复。")
+                    .font(.system(size: 12)).foregroundStyle(TE.inkSecondary)
             }
-            .listStyle(.inset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach(history.prefix(size)) { item in
+                        RecoveryBatchRow(item: item, subtitle: summary(item)) {
+                            batch = item
+                            detailPage = 0
+                            reload()
+                        }
+                    }
+                }
+                .padding(16)
+            }
             .id(page)
         }
     }
@@ -230,5 +260,40 @@ struct RecoveryPage: View {
                 reload(message: error.localizedDescription)
             }
         }
+    }
+}
+
+private struct RecoveryBatchRow: View {
+    let item: RecoveryBatch
+    let subtitle: String
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HardwareCard(padding: 12, radius: 10, active: hovered) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2.5) {
+                        Text(item.title)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(TE.ink)
+                        Text(subtitle)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(TE.inkSecondary)
+                    }
+                    Spacer()
+                    Text(item.date.formatted(date: .abbreviated, time: .shortened))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(TE.inkMuted)
+                        .monospacedDigit()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(hovered ? TE.orange : TE.inkMuted)
+                }
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
     }
 }
