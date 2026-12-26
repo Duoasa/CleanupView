@@ -75,31 +75,32 @@ enum SampleDisk {
     }
 }
 
+// Smart Care uses a memory-only catalog. The older filesystem fixture is
+// retained for the scanner preview, but never initialized by this scene.
 @main struct SmartSampleApp: App {
-    @State private var workspace = try? SampleDisk.makeWorkspace()
+    @State private var session = CareSession()
 
     var body: some Scene {
-        Window("CleanupView · 样本模式", id: "sample") {
-            if let workspace {
-                WorkspaceView()
-                    .environment(workspace)
-                    .overlay(alignment: .topLeading) {
-                        Text("样本模式").font(.caption).foregroundStyle(.secondary)
-                            .padding(.leading, 92).padding(.top, 12).allowsHitTesting(false)
-                    }
-                    .frame(minWidth: 860, minHeight: 530)
-            } else {
-                ContentUnavailableView("无法创建临时样本", systemImage: "externaldrive.badge.exclamationmark")
-            }
+        Window("CleanupView · 智能维护 · 样本模式", id: "smart-care") {
+            SmartCare(session: session)
+                .frame(minWidth: 935, minHeight: 610)
         }
-        .defaultSize(width: 1010, height: 660)
+        .defaultSize(width: 1200, height: 752)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("重新扫描") { workspace?.startCurrent() }
+                Button("重新开始") { session.startOver() }
                     .keyboardShortcut("r")
-                    .disabled(workspace?.busy != false || workspace?.panel != nil)
+                    .disabled(session.busy || session.stage == .welcome || session.review != nil)
+                Button("查看日志") { session.log = true }
+                    .keyboardShortcut("y")
+                    .disabled(session.busy || session.review != nil)
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("扫描设置…") { session.settings = true }
+                    .keyboardShortcut(",")
+                    .disabled(session.busy || session.review != nil)
             }
         }
     }

@@ -61,7 +61,7 @@ CleanupView 是一款原生 macOS 空间管理工具。SwiftUI 负责界面，Ru
 ./scripts/smoke.sh --stress
 ```
 
-- `smoke.sh --sample` 生成单独的「CleanupView 样本版」。打开输出路径中的应用即可试用智能清理。磁盘分布为模拟数据，八项扫描范围、清理与恢复都限定在临时样本目录。每次启动都会生成新样本，其他模块和外部目录入口禁用。
+- `smoke.sh --sample` 生成单独的「CleanupView 样本版」。打开后可体验智能维护的扫描、检查、运行和日志流程。所有项目来自内存样本，不读取个人文件，不执行清理、系统维护或应用更新。按 ⌘, 可调整下次扫描的范围。
 - `verify.sh` 执行 Rust 单元测试、Debug 与 Release 构建、应用签名和版本核对、Swift 集成测试。默认产物位于 `~/Library/Developer/CleanupView/Build`，可用 `CLEANUPVIEW_BUILD_DIR` 调整。
 - `smoke.sh` 独立编译预览宿主，在私有临时目录生成样本和窗口快照。快速清理与恢复测试只在该目录内使用模拟废纸篓，不操作系统废纸篓、卸载应用或执行系统维护。打印的目录内保留截图供本机检查。
 - `smoke.sh --stress` 用优化编译的界面宿主检查 10 万个样本文件下的翻页、文件夹导航、勾选、搜索、复核与取消。创建样本需要约 500 MB 额外临时空间，正常完成后会移除样本。
